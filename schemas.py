@@ -5,6 +5,7 @@ class ItemBase(BaseModel):
     description: str | None = None
     rarity: str | None = None
     image_url: str | None = None
+    price: int | None = None
 
 class ItemCreate(ItemBase):
     pass

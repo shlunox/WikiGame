@@ -32,3 +32,16 @@ def delete_item(db: Session, item_id: int):
         db.delete(db_item)
         db.commit()
     return db_item
+
+def search_items_by_name(
+    db: Session,
+    query: str | None = None,
+    skip: int = 0,
+    limit: int = 100
+):
+    db_query = db.query(models.Item)
+
+    if query:
+        db_query = db_query.filter(models.Item.name.ilike(f"%{query}%"))
+
+    return db_query.offset(skip).limit(limit).all()

@@ -9,3 +9,4 @@ class Item(Base):
     description = Column(Text, nullable=True)
     rarity = Column(String, nullable=True)
     image_url = Column(String, nullable=True)
+    price = Column(Integer, nullable=True)

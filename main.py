@@ -8,6 +8,7 @@ import crud
 import models
 import schemas
 import database
+from fastapi import Query
 
 # Создаём таблицы при старте
 models.Base.metadata.create_all(bind=database.engine)
@@ -108,3 +109,13 @@ def delete_item_image(item_id: int, db: Session = Depends(get_db)):
     db.commit()
 
     return None
+
+@app.get("/search/", response_model=list[schemas.ItemResponse])
+def search_items(
+    q: str | None = Query(None, description="Поиск по названию предмета"),
+    skip: int = Query(0, ge=0, description="Пропустить записи"),
+    limit: int = Query(50, ge=1, le=200, description="Максимум предметов в ответе"),
+    db: Session = Depends(get_db)
+):
+    items = crud.search_items_by_name(db=db, query=q, skip=skip, limit=limit)
+    return items
