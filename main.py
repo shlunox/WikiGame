@@ -10,7 +10,6 @@ import schemas
 import database
 from fastapi import Query
 
-# Создаём таблицы при старте
 models.Base.metadata.create_all(bind=database.engine)
 
 app = FastAPI(
@@ -119,3 +118,32 @@ def search_items(
 ):
     items = crud.search_items_by_name(db=db, query=q, skip=skip, limit=limit)
     return items
+
+@app.post("/categories/", response_model=schemas.CategoryResponse, status_code=201)
+def create_category(category: schemas.CategoryCreate, db: Session = Depends(get_db)):
+    return crud.create_category(db=db, category=category)
+
+@app.get("/categories/", response_model=list[schemas.CategoryResponse])
+def read_categories(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+    return crud.get_categories(db=db, skip=skip, limit=limit)
+
+@app.get("/categories/{category_id}", response_model=schemas.CategoryResponse)
+def read_category(category_id: int, db: Session = Depends(get_db)):
+    category = crud.get_category(db=db, category_id=category_id)
+    if not category:
+        raise HTTPException(status_code=404, detail="Категория не найдена")
+    return category
+
+@app.put("/categories/{category_id}", response_model=schemas.CategoryResponse)
+def update_category_endpoint(category_id: int, category: schemas.CategoryUpdate, db: Session = Depends(get_db)):
+    updated = crud.update_category(db=db, category_id=category_id, category_update=category)
+    if not updated:
+        raise HTTPException(status_code=404, detail="Категория не найдена")
+    return updated
+
+@app.delete("/categories/{category_id}", status_code=204)
+def delete_category_endpoint(category_id: int, db: Session = Depends(get_db)):
+    deleted = crud.delete_category(db=db, category_id=category_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Категория не найдена")
+    return None
