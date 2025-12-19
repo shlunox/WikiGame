@@ -1,0 +1,110 @@
+import os
+import shutil
+from fastapi import FastAPI, Depends, HTTPException, status, UploadFile, File
+from fastapi.staticfiles import StaticFiles
+from uuid import uuid4
+from sqlalchemy.orm import Session
+import crud
+import models
+import schemas
+import database
+
+# Создаём таблицы при старте
+models.Base.metadata.create_all(bind=database.engine)
+
+app = FastAPI(
+    title="Game Items Wiki API",
+    description="CRUD API для карточек игровых предметов",
+    version="1.0.0"
+)
+
+os.makedirs("static/images", exist_ok=True)
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+def get_db():
+    db = database.SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+@app.get("/")
+def read_root():
+    return {"message": "Добро пожаловать в википедию игровых предметов!"}
+
+@app.get("/items/", response_model=list[schemas.ItemResponse])
+def read_items(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+    items = crud.get_items(db, skip=skip, limit=limit)
+    return items
+
+@app.get("/items/{item_id}", response_model=schemas.ItemResponse)
+def read_item(item_id: int, db: Session = Depends(get_db)):
+    item = crud.get_item(db, item_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Предмет не найден")
+    return item
+
+@app.post("/items/", response_model=schemas.ItemResponse, status_code=status.HTTP_201_CREATED)
+def create_item(item: schemas.ItemCreate, db: Session = Depends(get_db)):
+    return crud.create_item(db, item)
+
+@app.put("/items/{item_id}", response_model=schemas.ItemResponse)
+def update_item(item_id: int, item_update: schemas.ItemUpdate, db: Session = Depends(get_db)):
+    item = crud.update_item(db, item_id, item_update)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Предмет не найден")
+    return item
+
+@app.delete("/items/{item_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_item(item_id: int, db: Session = Depends(get_db)):
+    item = crud.delete_item(db, item_id)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Предмет не найден")
+    return None
+
+@app.post("/items/{item_id}/upload-image/", response_model=schemas.ItemResponse)
+async def upload_item_image(
+    item_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db)
+):
+    item = crud.get_item(db, item_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Предмет не найден")
+
+
+    if not file.content_type.startswith("image/"):
+        raise HTTPException(status_code=400, detail="Файл должен быть изображением")
+
+
+    file_extension = file.filename.split(".")[-1]
+    filename = f"{uuid4()}.{file_extension}"
+    file_path = f"static/images/{filename}"
+
+
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+
+
+    item.image_url = f"/static/images/{filename}"
+    db.commit()
+    db.refresh(item)
+
+    return item
+
+
+@app.delete("/items/{item_id}/image/", status_code=status.HTTP_204_NO_CONTENT)
+def delete_item_image(item_id: int, db: Session = Depends(get_db)):
+    item = crud.get_item(db, item_id)
+    if not item or not item.image_url:
+        raise HTTPException(status_code=404, detail="Изображение не найдено")
+
+    file_path = item.image_url[1:]
+    if os.path.exists(file_path):
+        os.remove(file_path)
+
+    item.image_url = None
+    db.commit()
+
+    return None
