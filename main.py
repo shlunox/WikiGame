@@ -15,18 +15,15 @@ from fastapi import Query
 models.Base.metadata.create_all(bind=database.engine)
 
 app = FastAPI(
-    title="Game Items Wiki API",
-    description="Википедия игровых предметов",
-    version="1.0.0"
-)
+    title="Википедия по игре",
+    description="Википедия игровых предметов и категорий \
+    - просмотр, создание, редактирование, удаление, поиск",
+    version="1.0.0")
 
-os.makedirs("static/images", exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 @app.get("/")
 def read_root():
     return FileResponse("index.html")
-
-
 
 def get_db():
     db = database.SessionLocal()
@@ -35,13 +32,9 @@ def get_db():
     finally:
         db.close()
 
-@app.get("/")
-def read_root():
-    return {"message": "Добро пожаловать в википедию игровых предметов!"}
-
 @app.get("/items/", response_model=list[schemas.ItemResponse])
-def read_items(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
-    items = crud.get_items(db, skip=skip, limit=limit)
+def read_items(limit: int = 100, db: Session = Depends(get_db)):
+    items = crud.get_items(db, limit=limit)
     return items
 
 @app.get("/items/{item_id}", response_model=schemas.ItemResponse)
