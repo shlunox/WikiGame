@@ -4,6 +4,8 @@ from fastapi import FastAPI, Depends, HTTPException, status, UploadFile, File
 from fastapi.staticfiles import StaticFiles
 from uuid import uuid4
 from sqlalchemy.orm import Session
+from starlette.responses import FileResponse
+
 import crud
 import models
 import schemas
@@ -14,12 +16,16 @@ models.Base.metadata.create_all(bind=database.engine)
 
 app = FastAPI(
     title="Game Items Wiki API",
-    description="CRUD API для карточек игровых предметов",
+    description="Википедия игровых предметов",
     version="1.0.0"
 )
 
 os.makedirs("static/images", exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")
+@app.get("/")
+def read_root():
+    return FileResponse("index.html")
+
 
 
 def get_db():
