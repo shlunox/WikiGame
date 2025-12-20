@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Игровая Википедия</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; max-width: 1200px; margin: 0 auto; padding: 20px; background: #f5f7fa; color: #333; }
+    h1, h2 { text-align: center; color: #2c3e50; }
+    section { background: #fff; padding: 30px; margin: 30px 0; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    input, select, textarea, button { padding: 12px; margin: 8px 0; font-size: 16px; border-radius: 8px; border: 1px solid #ccc; width: 100%; box-sizing: border-box; }
+    button { background: #3498db; color: white; border: none; cursor: pointer; font-weight: bold; transition: background 0.3s; }
+    button:hover { background: #2980b9; }
+    button.danger { background: #e74c3c; }
+    button.danger:hover { background: #c0392b; }
+    button.small { padding: 8px 16px; font-size: 14px; width: auto; display: inline-block; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 25px; }
+    .card { border: 1px solid #eee; border-radius: 12px; overflow: hidden; background: #fff; box-shadow: 0 3px 12px rgba(0,0,0,0.06); transition: transform 0.3s; }
+    .card:hover { transform: translateY(-8px); }
+    .card img { width: 100%; height: 220px; object-fit: contain; background: #ecf0f1; }
+    .card-content { padding: 20px; }
+    .card h3 { margin: 0 0 12px; font-size: 1.4em; color: #2c3e50; }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+    .search-bar { text-align: center; margin: 30px 0; }
+    .search-bar input { width: 70%; max-width: 600px; display: inline-block; }
+    .search-bar button { width: auto; display: inline-block; vertical-align: middle; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    @media (max-width: 900px) { .form-grid { grid-template-columns: 1fr; } }
+    label { font-weight: bold; margin-top: 15px; display: block; color: #34495e; }
+  </style>
+</head>
+<body>
+  <h1>🎮 Игровая Википедия Предметов</h1>
+
+  <!-- Поиск -->
+  <div class="search-bar">
+    <input type="text" id="searchInput" placeholder="Поиск по названию предмета..." />
+    <button onclick="searchItems()">🔍 Найти</button>
+    <button onclick="loadItems()">📋 Все предметы</button>
+  </div>
+
+  <!-- Список предметов -->
+  <section>
+    <h2>Карточки предметов</h2>
+    <div id="itemsGrid" class="grid"></div>
+  </section>
+
+  <!-- Форма предмета -->
+  <section>
+    <h2 id="formTitle">Добавить новый предмет</h2>
+    <form id="itemForm">
+      <input type="hidden" id="itemId" />
+      <div class="form-grid">
+        <div>
+          <label>Название *</label>
+          <input type="text" id="name" required />
+
+          <label>Описание</label>
+          <textarea id="description" rows="5"></textarea>
+
+          <label>Редкость</label>
+          <input type="text" id="rarity" placeholder="common, rare, epic, legendary..." />
+
+          <label>Эффект</label>
+          <input type="text" id="effect" />
+        </div>
+        <div>
+          <label>Цена</label>
+          <input type="number" id="price" min="0" />
+
+          <label>Категория</label>
+          <select id="category_id">
+            <option value="">Без категории</option>
+          </select>
+
+          <label>Изображение (загрузить новое)</label>
+          <input type="file" id="imageFile" accept="image/*" />
+        </div>
+      </div>
+      <div style="text-align: center; margin-top: 30px;">
+        <button type="submit">💾 Сохранить предмет</button>
+        <button type="button" onclick="resetForm()">❌ Отмена</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Категории -->
+  <section>
+    <h2>Категории</h2>
+    <div style="margin-bottom: 25px;">
+      <input type="text" id="catName" placeholder="Название новой категории" required />
+      <button onclick="createCategory()" style="width: auto; margin-left: 10px;">➕ Добавить категорию</button>
+    </div>
+    <div id="categoriesList"></div>
+  </section>
+
+  <script>
+    const API = "http://127.0.0.1:8000";
+
+    // Загрузка предметов
+    async function loadItems() {
+      try {
+        const res = await fetch(`${API}/items/`);
+        const items = await res.json();
+        renderItems(items);
+      } catch (e) {
+        document.getElementById("itemsGrid").innerHTML = "<p>Ошибка загрузки предметов</p>";
+      }
+      loadCategories();
+    }
+
+    // Поиск
+    async function searchItems() {
+      const q = document.getElementById("searchInput").value.trim();
+      const url = q ? `${API}/search/?q=${encodeURIComponent(q)}` : `${API}/items/`;
+      const res = await fetch(url);
+      const items = await res.json();
+      renderItems(items);
+    }
+
+    // Рендер предметов
+    function renderItems(items) {
+      const grid = document.getElementById("itemsGrid");
+      if (!items || items.length === 0) {
+        grid.innerHTML = "<p style='grid-column: 1/-1; text-align:center; color:#777;'>Предметы не найдены</p>";
+        return;
+      }
+      grid.innerHTML = items.map(item => `
+        <div class="card">
+          ${item.image_url ? `<img src="${API}${item.image_url}" alt="${item.name}" />` : '<div style="height:220px; background:#ecf0f1; display:flex; align-items:center; justify-content:center; color:#95a5a6; font-size:1.2em;">Нет изображения</div>'}
+          <div class="card-content">
+            <h3>${item.name}</h3>
+            <p><strong>Редкость:</strong> ${item.rarity || '—'}</p>
+            <p><strong>Цена:</strong> ${item.price ? item.price + ' 💰' : '—'}</p>
+            <p><strong>Категория:</strong> ${item.category ? item.category.name : '—'}</p>
+            <p>${item.description || '<em>Нет описания</em>'}</p>
+            <p><em>${item.effect || ''}</em></p>
+            <div class="actions">
+              <button class="small" onclick="editItem(${item.id})">✏️ Редактировать</button>
+              <button class="small danger" onclick="deleteItem(${item.id})">🗑️ Удалить</button>
+              ${item.image_url ? `<button class="small danger" onclick="deleteImage(${item.id})">🖼️ Удалить изображение</button>` : ''}
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // Загрузка категорий
+    async function loadCategories() {
+      const res = await fetch(`${API}/categories/`);
+      const cats = await res.json();
+      const select = document.getElementById("category_id");
+      select.innerHTML = '<option value="">Без категории</option>';
+      cats.forEach(cat => {
+        select.innerHTML += `<option value="${cat.id}">${cat.name}</option>`;
+      });
+      renderCategories(cats);
+    }
+
+    function renderCategories(cats) {
+      const list = document.getElementById("categoriesList");
+      if (cats.length === 0) {
+        list.innerHTML = "<p>Категорий пока нет</p>";
+        return;
+      }
+      list.innerHTML = cats.map(cat => `
+        <div style="padding:15px; border-bottom:1px solid #eee; display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:1.2em;">${cat.name}</strong>
+          <button class="small danger" onclick="deleteCategory(${cat.id})">🗑️ Удалить</button>
+        </div>
+      `).join('');
+    }
+
+    // Создание категории
+    async function createCategory() {
+      const name = document.getElementById("catName").value.trim();
+      if (!name) return alert("Введите название категории");
+      await fetch(`${API}/categories/`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name })
+      });
+      document.getElementById("catName").value = "";
+      loadCategories();
+    }
+
+    // Удаление категории
+    async function deleteCategory(id) {
+      if (!confirm("Удалить категорию? Предметы потеряют связь с ней.")) return;
+      await fetch(`${API}/categories/${id}`, { method: "DELETE" });
+      loadCategories();
+    }
+
+    // Форма предмета
+    document.getElementById("itemForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("itemId").value;
+      const data = {
+        name: document.getElementById("name").value.trim(),
+        description: document.getElementById("description").value.trim() || null,
+        rarity: document.getElementById("rarity").value.trim() || null,
+        effect: document.getElementById("effect").value.trim() || null,
+        price: document.getElementById("price").value ? Number(document.getElementById("price").value) : null,
+        category_id: document.getElementById("category_id").value ? Number(document.getElementById("category_id").value) : null
+      };
+
+      let item;
+      if (id) {
+        item = await (await fetch(`${API}/items/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data)
+        })).json();
+      } else {
+        item = await (await fetch(`${API}/items/`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data)
+        })).json();
+      }
+
+      // Загрузка изображения
+      const file = document.getElementById("imageFile").files[0];
+      if (file) {
+        const formData = new FormData();
+        formData.append("file", file);
+        await fetch(`${API}/items/${item.id}/upload-image/`, {
+          method: "POST",
+          body: formData
+        });
+      }
+
+      resetForm();
+      loadItems();
+    };
+
+    function resetForm() {
+      document.getElementById("itemForm").reset();
+      document.getElementById("itemId").value = "";
+      document.getElementById("formTitle").textContent = "Добавить новый предмет";
+      document.getElementById("imageFile").value = "";
+    }
+
+    async function editItem(id) {
+      const res = await fetch(`${API}/items/${id}`);
+      const item = await res.json();
+      document.getElementById("itemId").value = item.id;
+      document.getElementById("name").value = item.name;
+      document.getElementById("description").value = item.description || "";
+      document.getElementById("rarity").value = item.rarity || "";
+      document.getElementById("effect").value = item.effect || "";
+      document.getElementById("price").value = item.price || "";
+      document.getElementById("category_id").value = item.category_id || "";
+      document.getElementById("formTitle").textContent = "Редактировать предмет";
+      window.scrollTo(0, document.querySelector("#formTitle").offsetTop - 100);
+    }
+
+    async function deleteItem(id) {
+      if (!confirm("Удалить предмет навсегда?")) return;
+      await fetch(`${API}/items/${id}`, { method: "DELETE" });
+      loadItems();
+    }
+
+    async function deleteImage(id) {
+      if (!confirm("Удалить изображение предмета?")) return;
+      await fetch(`${API}/items/${id}/image/`, { method: "DELETE" });
+      loadItems();
+    }
+
+    // Запуск при загрузке страницы
+    loadItems();
+  </script>
+</body>
+</html>
